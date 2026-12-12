@@ -6,3 +6,4 @@ sympy>=1.13.0
 faster-whisper>=1.1.0
 opencv-python-headless>=4.10.0
 numpy>=1.26.0
+z3-solver>=4.13.0
