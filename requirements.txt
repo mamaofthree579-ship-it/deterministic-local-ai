@@ -1,0 +1,9 @@
+# requirements.txt
+streamlit>=1.40.0
+outlines>=0.1.0
+transformers>=4.46.0
+torch>=2.4.0
+sympy>=1.13.0
+faster-whisper>=1.1.0
+opencv-python-headless>=4.10.0
+numpy>=1.26.0
