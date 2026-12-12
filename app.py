@@ -26,7 +26,6 @@ tab_math, tab_av, tab_blocks = st.tabs([
 ])
 
 with tab_math:
-    with tab_math:
     col_bounds1, col_bounds2 = st.columns(2)
     with col_bounds1:
         min_bound = st.number_input("Invariant Lower Bound", value=0.0)
