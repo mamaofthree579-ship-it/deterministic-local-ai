@@ -1,8 +1,3 @@
-import os
-# Hard-disable Hugging Face / Streamlit telemetry & outbound hub calls
-os.environ["HF_HUB_OFFLINE"] = "1"
-os.environ["TRANSFORMERS_OFFLINE"] = "1"
-
 import streamlit as st
 from core.block_logger import append_verified_block, CHAIN_FILE
 from core.ebnf_solver import load_constrained_generator, generate_and_verify_math
@@ -10,6 +5,18 @@ from core.offline_av import transcribe_offline_audio, analyze_frame_metrics_ephe
 
 st.set_page_config(page_title="Deterministic Local AI", layout="wide")
 st.title("Deterministic EBNF Math & Zero-Telemetry Local Pipeline")
+
+with st.sidebar:
+    st.header("Runtime Controls")
+    offline_only = st.checkbox("Strict Air-Gapped Mode (local_files_only)", value=False)
+    model_id = st.selectbox(
+        "Local Model",
+        ["HuggingFaceTB/SmolLM2-135M-Instruct", "Qwen/Qwen2.5-Math-1.5B-Instruct"],
+    )
+
+@st.cache_resource
+def get_cached_generator(selected_model: str, is_offline: bool):
+    return load_constrained_generator(model_id=selected_model, offline_only=is_offline)
 
 tab_math, tab_av, tab_blocks = st.tabs([
     "1. EBNF Constrained Math",
@@ -23,11 +30,12 @@ with tab_math:
         value="Define decay rate r = 0.05, initial state x0 = 100, and step equation x1 = x0 * exp(-r * 2)."
     )
     if st.button("Run Constrained Solver"):
-        gen = load_constrained_generator()
-        result = generate_and_verify_math(prompt, gen)
-        block = append_verified_block("EBNF_MATH", result, source_ref="LOCAL_SYMPY_KERNEL")
-        st.json(result)
-        st.success(f"Logged to immutable block: {block['block_hash'][:16]}...")
+        with st.spinner("Compiling EBNF grammar & verifying with SymPy..."):
+            gen = get_cached_generator(model_id, offline_only)
+            result = generate_and_verify_math(prompt, gen)
+            block = append_verified_block("EBNF_MATH", result, source_ref="LOCAL_SYMPY_KERNEL")
+            st.json(result)
+            st.success(f"Logged to immutable block: {block['block_hash'][:16]}...")
 
 with tab_av:
     col1, col2 = st.columns(2)
