@@ -1,0 +1,50 @@
+name: Deterministic Math & Chain Verification
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify-pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Deterministic Verification Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install sympy z3-solver lark
+
+      - name: Validate EBNF Grammar & Z3 Proof Pipeline
+        run: |
+          python -c "
+          from pathlib import Path
+          from lark import Lark
+          from core.z3_verifier import verify_state_invariants
+          from core.block_logger import append_verified_block
+          from core.chain_auditor import audit_block_chain
+
+          grammar = Path('grammars/predictive_math.ebnf').read_text()
+          parser = Lark(grammar, parser='lalr')
+          tree = parser.parse('r = 0.05; x0 = 100; x1 = x0 * exp(-r * 2);')
+
+          steps = [
+              {'lhs': 'r', 'rhs': '0.05', 'sympy_eval': '0.05'},
+              {'lhs': 'x0', 'rhs': '100', 'sympy_eval': '100'},
+              {'lhs': 'x1', 'rhs': 'x0 * exp(-r * 2)', 'sympy_eval': 'x0*exp(-0.1)'}
+          ]
+          proof = verify_state_invariants(steps, 0.0, 1000.0)
+          assert proof['z3_status'] == 'SAT_ALL_INVARIANTS_PROVED', proof
+
+          append_verified_block('CI_TEST', proof, source_ref='GITHUB_ACTIONS')
+          audit = audit_block_chain()
+          assert audit['valid'] is True, audit
+          print('CI Verification Passed:', audit)
+          "
